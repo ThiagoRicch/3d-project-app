@@ -99,8 +99,14 @@ export function StoreLayout() {
     nav(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/')
   }
 
+  async function signOut() {
+    await logout()
+    setPanel(null)
+    nav('/')
+  }
+
   const cartLink = (
-    <NavLink to="/carrinho" className="cart-link" aria-label={`Carrinho com ${cart.count} item(ns)`}>
+    <NavLink to="/carrinho" className="cart-link" title="Carrinho" aria-label={`Carrinho com ${cart.count} item(ns)`}>
       <ShoppingBag size={21} />
       {cart.count > 0 && (
         <span className="cart-count" key={cart.count}>
@@ -138,32 +144,32 @@ export function StoreLayout() {
                 Criar conta
               </NavLink>
             )}
-            <button type="button" className="sf-ic" aria-label="Buscar produtos" aria-expanded={searchOpen} onClick={() => setPanel(searchOpen ? null : 'search')}>
+            {user?.role === 'ADMIN' && (
+              <NavLink to="/admin" className="sf-outline-pill sf-wide-only">
+                Painel da loja
+              </NavLink>
+            )}
+            <button type="button" className="sf-ic" title={searchOpen ? 'Fechar busca' : 'Buscar produtos'} aria-label="Buscar produtos" aria-expanded={searchOpen} onClick={() => setPanel(searchOpen ? null : 'search')}>
               {searchOpen ? <X size={20} /> : <Search size={20} />}
             </button>
-            <NavLink to={user ? '/conta' : '/entrar'} className="sf-ic" aria-label={user ? 'Minha conta' : 'Entrar'} title={user ? `Olá, ${user.name.split(' ')[0]}` : 'Entrar'}>
-              <User size={20} />
-            </NavLink>
+            {cartLink}
             {user?.role === 'CUSTOMER' && (
               <NavLink to="/pedidos" className="sf-ic sf-wide-only" aria-label="Meus pedidos" title="Meus pedidos">
                 <Package size={20} />
               </NavLink>
             )}
-            {user && (
-              <button type="button" className="sf-ic sf-wide-only" aria-label="Sair" title="Sair" onClick={() => void logout().then(() => nav('/'))}>
-                <LogOut size={19} />
-              </button>
-            )}
-            {cartLink}
+            <NavLink to={user ? '/conta' : '/entrar'} className="sf-ic" aria-label={user ? 'Minha conta' : 'Entrar'} title={user ? `Olá, ${user.name.split(' ')[0]}` : 'Entrar'}>
+              <User size={20} />
+            </NavLink>
             <ThemeButton />
-            {user?.role === 'ADMIN' && (
-              <NavLink to="/admin" className="sf-outline-pill sf-panel-pill sf-wide-only">
-                Painel da loja
-              </NavLink>
-            )}
             <button type="button" className="sf-ic sf-menu-btn" aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuOpen} onClick={() => setPanel(menuOpen ? null : 'menu')}>
               {menuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
+            {user && (
+              <button type="button" className="sf-ic sf-wide-only sf-logout" aria-label="Sair" title="Sair" onClick={signOut}>
+                <LogOut size={20} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -189,12 +195,9 @@ export function StoreLayout() {
             <hr />
             {user ? (
               <>
-                <Link to="/conta">Olá, {user.name.split(' ')[0]}</Link>
                 {user.role === 'CUSTOMER' && <Link to="/pedidos">Meus pedidos</Link>}
                 {user.role === 'ADMIN' && <Link to="/admin">Painel da loja</Link>}
-                <button type="button" onClick={() => void logout().then(() => nav('/'))}>
-                  Sair
-                </button>
+                <Link to="/conta">Olá, {user.name.split(' ')[0]}</Link>
               </>
             ) : (
               <>
@@ -203,6 +206,14 @@ export function StoreLayout() {
               </>
             )}
             <ThemeButton withLabel />
+            {user && (
+              <>
+                <hr />
+                <button type="button" onClick={signOut}>
+                  <LogOut size={18} /> Sair
+                </button>
+              </>
+            )}
           </nav>
         )}
       </header>

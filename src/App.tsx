@@ -54,13 +54,13 @@ export default function App() {
             <Route path="pedidos" element={<OrdersPage />} />
             <Route path="pedidos/:id" element={<OrderDetailPage />} />
             <Route path="conta" element={<AccountPage />} />
-            <Route path="cadastro" element={<RegisterPage />} />
             <Route path="verificar-email" element={<VerifyEmailPage />} />
             <Route path="esqueci-senha" element={<ForgotPasswordPage />} />
             <Route path="redefinir-senha" element={<ResetPasswordPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/cadastro" element={<RegisterPage />} />
           <Route path="/admin/entrar" element={<LoginPage admin />} />
           <Route
             path="/admin/*"

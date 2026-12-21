@@ -598,8 +598,18 @@
   white-space: nowrap;
   transition: background 0.2s;
 }
-.sf-panel-pill {
-  margin: 0 0 0 0.6rem;
+.sf-logout {
+  position: relative;
+  margin-left: 14px;
+}
+.sf-logout::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  width: 1px;
+  height: 20px;
+  background: rgb(255 255 255 / 0.3);
+  pointer-events: none;
 }
 .sf-outline-pill:hover {
   background: rgb(255 255 255 / 0.16);

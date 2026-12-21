@@ -221,6 +221,18 @@
 .login-panel .spinner {
   justify-content: center;
 }
+.login-panel .notice {
+  overflow-wrap: anywhere;
+}
+.login-panel .register-form {
+  gap: 16px;
+}
+.register-form small {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 430;
+  line-height: 1.45;
+}
 @keyframes unfold-card {
   from {
     opacity: 0;
@@ -420,6 +432,20 @@
     top: 11%;
   }
 }
+@media (max-height: 840px) {
+  .login:has(.register-form) {
+    padding-block: 22px;
+  }
+  .login-panel:has(.register-form) {
+    padding-block: 26px;
+  }
+  .login-panel:has(.register-form) :is(.login-brand, h1) {
+    margin-bottom: 18px;
+  }
+  .register-form + .login-footer {
+    padding-top: 18px;
+  }
+}
 @media (max-height: 680px) {
   .login {
     padding-block: 32px;
@@ -435,6 +461,11 @@
   }
   .login-footer {
     padding-top: 18px;
+  }
+}
+@media (max-width: 580px) {
+  .login:has(.register-form) {
+    padding-block: 64px 24px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

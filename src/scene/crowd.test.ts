@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Crowd, HOLD_SPOTS } from './crowd'
+import { insideStore, PAY_SPOT } from './layout'
 
 /** Gerador pseudo-aleatório determinístico para o teste ser repetível. */
 function seeded(seed = 7) {
@@ -17,6 +18,31 @@ function run(crowd: Crowd, seconds: number, dt = 0.1) {
 }
 
 describe('Crowd', () => {
+  it.each([
+    ['PIX', 'Pix', 4990],
+    ['CARD', 'Cartão', undefined],
+    ['PIX', 'Pix', 0],
+  ] as const)('mostra %s e depois Pago por 2,5 s, inclusive sem total (%s, %s)', (method, label, totalCents) => {
+    const crowd = new Crowd(seeded())
+    crowd.pedestrianTarget = 0
+    crowd.request({ kind: 'customer', archetype: 'PARENT', sections: ['art'], method, totalCents })
+    crowd.update(false)
+    const agent = crowd.list()[0]
+    for (let i = 0; i < 1200 && !agent.bubble; i++) crowd.advance(agent, 0.1)
+    expect([agent.x, agent.z]).toEqual(PAY_SPOT)
+    expect(agent.bubble).toBe(label)
+    expect(agent.carrying).toBe(false)
+    for (let i = 0; i < 32 && !agent.carrying; i++) crowd.advance(agent, 0.1)
+    expect(agent.bubble).toBe('Pago')
+    expect(agent.carrying).toBe(true)
+    expect(crowd.serving).toBeNull()
+    for (let i = 0; i < 24; i++) crowd.advance(agent, 0.1)
+    expect(agent.bubble).toBe('Pago')
+    crowd.advance(agent, 0.15)
+    expect(agent.bubble).toBeNull()
+    expect(agent.carrying).toBe(true)
+  })
+
   it('um cliente que compra entra, paga no balcão e vai embora com a sacola', () => {
     const crowd = new Crowd(seeded())
     crowd.pedestrianTarget = 0
@@ -202,6 +228,29 @@ describe('Loja fechada', () => {
 })
 
 describe('Convivência: ninguém entra dentro de ninguém', () => {
+  it('uma turma na mesma prateleira mantém distância, paga e sai sem travar a entrada', () => {
+    const crowd = new Crowd(seeded(3))
+    const paid = new Set<number>()
+    for (let i = 0; i < 12; i++) {
+      crowd.request({ kind: 'customer', archetype: 'PROFESSIONAL', sections: ['art'], method: 'PIX' })
+    }
+    let nearest = Infinity
+    for (let frame = 0; frame < 240 * 60 && (crowd.pending.length || crowd.customerCount()); frame++) {
+      crowd.update(false)
+      for (const a of crowd.list()) {
+        crowd.advance(a, 1 / 60)
+        if (a.bubble === 'Pago') paid.add(a.id)
+      }
+      const inside = crowd.list().filter((a) => insideStore(a.x, a.z))
+      for (let i = 0; i < inside.length; i++)
+        for (let j = i + 1; j < inside.length; j++) nearest = Math.min(nearest, dist2(inside[i], inside[j]))
+    }
+    expect(nearest).toBeGreaterThanOrEqual(0.65)
+    expect(paid.size).toBe(12)
+    expect(crowd.pending).toHaveLength(0)
+    expect(crowd.customerCount()).toBe(0)
+  })
+
   /** Roda 15 min com clientes chegando e mede quanto tempo duas pessoas ficaram coladas (< 35 cm). */
   function simulate(seed: number, every: number | null, perTick = 0) {
     const crowd = new Crowd(seeded(seed))

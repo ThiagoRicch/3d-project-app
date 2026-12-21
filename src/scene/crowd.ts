@@ -1,21 +1,13 @@
 import type { Archetype, Section } from '../api/types'
-import { COUNTER, DOOR, HUB, INSIDE_DOOR, PAY_SPOT, QUEUE_SPOTS, SHELVES, WALK_X, dist, insideStore, type XZ } from './layout'
+import { DOOR, PAY_SPOT, QUEUE_SPOTS, SHELVES, WALK_X, dist, insideStore, type XZ } from './layout'
+import { clearPath, detour, free, FRONT_WALK, type Lane } from './navigation'
 
-/** Raio em que uma pessoa percebe quem está à frente e desvia (corpo ~0,25 m + folga). */
-const AVOID_R = 0.9
-/** Abaixo desta distância (m) duas pessoas se afastam; é o "tamanho" de uma pessoa. */
-const SEPARATION = 0.5
-/** Chegou "perto o bastante" de um ponto de passagem (m). */
-const WAYPOINT_R = 0.45
-/** Móveis da loja que ninguém atravessa, nem desviando (centro e meia-largura/meia-fundura em metros). */
-const OBSTACLES: { x: number; z: number; hx: number; hz: number }[] = [
-  { x: -1, z: -1.25, hx: 1.57, hz: 0.79 }, // ilha central
-  { x: -2.8, z: 1.9, hx: 1.15, hz: 0.625 }, // mesa de embalagem
-  { x: COUNTER.pos[0], z: COUNTER.pos[1], hx: COUNTER.size[0] / 2, hz: COUNTER.size[1] / 2 },
-  { x: -1.8, z: -4.35, hx: 3.95, hz: 0.275 }, // prateleiras do fundo
-  { x: -5.35, z: 0.05, hx: 0.275, hz: 2.7 }, // prateleiras da esquerda
-]
-/** Lugares livres no piso onde espera quem chegou com a fila do caixa cheia (fora do caminho porta → balcão). */
+const WAYPOINT_R = 0.95
+const ENTRY_X = DOOR[0] - 0.43
+const EXIT_X = DOOR[0] + 0.43
+// Na calçada, os dois sentidos usam faixas diferentes.
+const sidewalkZ = (direction: number, r: Rnd) => (direction > 0 ? 5.12 : 6.12) + r() * 0.18
+/** Lugares de espera fora do caminho porta → balcão, usados pelo caixa e pelas prateleiras. */
 export const HOLD_SPOTS: XZ[] = [
   [0.4, 0.9],
   [0.4, 2.1],
@@ -25,8 +17,6 @@ export const HOLD_SPOTS: XZ[] = [
 ]
 /** Por onde quem pagou sai do balcão: de lado, sem atravessar a fila. */
 const PAY_EXIT: XZ = [3.1, -0.2]
-/** Linha de trânsito do corredor dos fundos: 70 cm da de quem está olhando a prateleira e fora da ilha central. */
-const BACK_LANE = -2.5
 
 // Motor da "multidão": cada pessoa segue um roteiro (lista de passos). Nada aqui depende do Three.js,
 // então dá para testar a lógica (fila, pagamento, saída) sem abrir um navegador.
@@ -45,7 +35,7 @@ export interface Look {
 }
 
 export type Step =
-  | { k: 'walk'; to: XZ; /** ponto de olhar a prateleira: escolhe um lugar livre ao longo dela ao começar */ shelf?: Section }
+  | { k: 'walk'; to: XZ; shelf?: Section; door?: 'approach' | 'enter' | 'exit' }
   | { k: 'wait'; t: number; face?: XZ; anim: 'idle' | 'browse' }
   | { k: 'queue' }
   | { k: 'pay'; t: number }
@@ -119,11 +109,11 @@ export interface Agent {
   queued: boolean
   walkPhase: number
   pet?: Pet
-  /** há quanto tempo está parado esperando alguém sair da frente */
-  blocked?: number
-  /** depois de esperar demais, ignora os outros por um instante (evita travar para sempre) */
-  ghost?: number
-  /** vaga de espera escolhida (fila do caixa cheia) */
+  /** Próxima curva e tempo até a próxima tentativa se a passagem estiver bloqueada. */
+  turn?: XZ
+  retry?: number
+  paidTime?: number
+  /** Vaga de espera escolhida. */
   hold?: XZ
   /** lugar reservado diante da prateleira enquanto olha os produtos */
   spot?: XZ
@@ -206,6 +196,7 @@ export class Crowd {
   waiting: Agent[] = []
   /** loja aberta? Fechada, ninguém novo aparece e quem está no mapa vai embora */
   open = true
+  private entering?: Agent
   private nextId = 1
   private listeners = new Set<() => void>()
 
@@ -247,6 +238,7 @@ export class Crowd {
     if (open === this.open) return
     this.open = open
     if (open) return
+    this.entering = undefined
     this.pending = []
     this.waiting = []
     this.queue = []
@@ -261,16 +253,18 @@ export class Crowd {
     a.hold = undefined
     a.spot = undefined
     a.bubble = null
+    a.paidTime = undefined
+    a.turn = undefined
+    a.retry = undefined
     a.timer = 0
     a.i = 0
     const side = a.x < 0 ? -1 : 1
     const steps: Step[] = []
     if (a.z > DOOR[1] - 0.5 || insideStore(a.x, a.z)) {
       // dentro da loja ou na calçada da frente: sai pela porta (se estiver dentro) e segue pela calçada até a esquina
-      const lane = 5.12 + this.rnd() * 1.03
-      if (insideStore(a.x, a.z)) {
-        const doorX = DOOR[0] + (this.rnd() - 0.5) * 0.8
-        steps.push({ k: 'walk', to: INSIDE_DOOR }, { k: 'walk', to: [doorX, DOOR[1]] }, { k: 'walk', to: [doorX, lane] })
+      const lane = sidewalkZ(side, this.rnd)
+      if (Math.abs(a.x) < 6 && a.z < FRONT_WALK) {
+        steps.push({ k: 'walk', to: [EXIT_X, lane], door: 'exit' })
       }
       steps.push({ k: 'walk', to: [side * WALK_X, lane] })
     }
@@ -303,7 +297,7 @@ export class Crowd {
   /** Só entra gente nova quando ninguém está em cima dos pontos de entrada (evita "cachos" de gente saindo juntas). */
   private entranceClear() {
     for (const a of this.agents.values())
-      for (const side of [-1, 1]) if (Math.hypot(a.x - side * WALK_X, a.z + 9.2) < 1.6) return false
+      for (const side of [-1, 1]) if (Math.hypot(a.x - side * WALK_X, a.z + 9.2) < 3.6) return false
     return true
   }
 
@@ -338,49 +332,28 @@ export class Crowd {
   private spawnFromRequest(req: SpawnRequest, raining: boolean) {
     const r = this.rnd
     const side = r() < 0.5 ? -1 : 1
-    const lane = 5.12 + r() * 1.03
+    const lane = sidewalkZ(-side, r)
     const start: XZ = [side * WALK_X, -9.2]
     const exitSide = r() < 0.5 ? -1 : 1
-    const exitLane = 5.12 + r() * 1.03
-    const doorX = DOOR[0] + (r() - 0.5) * 0.8
-
+    const exitLane = sidewalkZ(exitSide, r)
     const steps: Step[] = [
       { k: 'walk', to: [side * WALK_X, lane] },
-      { k: 'walk', to: [doorX, lane] },
-      { k: 'walk', to: [doorX, DOOR[1]] },
-      { k: 'walk', to: INSIDE_DOOR },
-      { k: 'walk', to: HUB },
+      { k: 'walk', to: [ENTRY_X, lane], door: 'approach' },
+      { k: 'walk', to: [ENTRY_X, 2.25], door: 'enter' },
     ]
     const sections = req.sections.length ? req.sections : (['notebooks'] as Section[])
     const slow = req.archetype === 'ARTIST' ? 1.7 : 1
-    // Corredores livres ao redor da ilha central e da mesa de embalagem.
-    let aisle: 'back' | 'left' | null = null
     for (const s of sections.slice(0, 3)) {
-      const nextAisle = s === 'bags' || s === 'office' ? 'left' : 'back'
-      if (!aisle) {
-        if (nextAisle === 'left') steps.push({ k: 'walk', to: [-4.2, 0.42] })
-        else steps.push({ k: 'walk', to: [1.3, BACK_LANE] })
-      } else if (aisle !== nextAisle) {
-        steps.push({ k: 'walk', to: [-4.2, BACK_LANE] })
-      }
-      aisle = nextAisle
       const spot = SHELVES[s]
       steps.push({ k: 'walk', to: spot.browse, shelf: s })
       steps.push({ k: 'wait', t: (3 + r() * 3.5) * slow, face: spot.pos, anim: 'browse' })
     }
-    steps.push({ k: 'walk', to: aisle === 'left' ? [-4.2, 0.42] : [1.3, BACK_LANE] }, { k: 'walk', to: HUB })
     if (req.kind === 'customer') {
-      steps.push({ k: 'queue' }, { k: 'walk', to: PAY_SPOT }, { k: 'pay', t: 3 })
+      steps.push({ k: 'queue' }, { k: 'walk', to: PAY_SPOT }, { k: 'pay', t: 3 }, { k: 'walk', to: PAY_EXIT })
     }
-    if (req.kind === 'customer') steps.push({ k: 'walk', to: PAY_EXIT })
     steps.push(
-      { k: 'walk', to: INSIDE_DOOR },
-      { k: 'walk', to: [doorX, DOOR[1]] },
-      { k: 'walk', to: [doorX, exitLane] },
-      {
-        k: 'walk',
-        to: [exitSide * WALK_X, exitLane],
-      },
+      { k: 'walk', to: [EXIT_X, exitLane], door: 'exit' },
+      { k: 'walk', to: [exitSide * WALK_X, exitLane] },
       { k: 'walk', to: [exitSide * WALK_X, -9.2] },
     )
     const a = this.newAgent(req.kind, req.archetype, steps, start, raining)
@@ -410,7 +383,7 @@ export class Crowd {
   private spawnPedestrian(raining: boolean, scatter: boolean) {
     const r = this.rnd
     const side = r() < 0.5 ? -1 : 1
-    const lane = 5.08 + r() * 1.05
+    const lane = sidewalkZ(-side, r)
     const from = side * WALK_X + (r() - 0.5) * 0.5
     const x0 = scatter ? (r() - 0.5) * 2 * WALK_X * 0.9 : from
     const a = this.newAgent(
@@ -492,6 +465,10 @@ export class Crowd {
       this.finish(a)
       return
     }
+    if (a.paidTime !== undefined && (a.paidTime -= dt) <= 0) {
+      a.bubble = null
+      a.paidTime = undefined
+    }
     this.moveAgent(a, dt)
     if (a.pet && !a.done) this.walkPet(a, a.pet, dt)
   }
@@ -505,18 +482,34 @@ export class Crowd {
     switch (s.k) {
       case 'walk': {
         a.anim = 'walk'
-        if (s.shelf && !a.spot) {
-          // reserva um lugar livre diante da prateleira (ela tem 2,5 m: cabem três pessoas sem se tocar)
-          s.to = a.spot = this.freeShelfSpot(s.to, SHELVES[s.shelf].rotY === 0, a)
+        // Uma pessoa por vez na aproximação da porta, deixando a outra faixa livre para quem sai.
+        if (this.entering === a && a.z < DOOR[1]) this.entering = undefined
+        if (s.door === 'approach' && dist([a.x, a.z], s.to) < 2.15) {
+          if (this.entering && this.entering !== a) {
+            a.anim = 'idle'
+            break
+          }
+          this.entering = a
         }
-        // ponto de passagem (há outro trecho a andar depois): basta chegar perto, senão todo mundo
-        // que passa pelo mesmo ponto fica disputando o centímetro exato
-        const passing = a.steps[a.i + 1]?.k === 'walk' || a.i === a.steps.length - 1 // o último é o ponto de saída do mapa
-        if (!s.shelf && passing && dist([a.x, a.z], s.to) < WAYPOINT_R) {
+        if (s.shelf && !a.spot) {
+          // Nunca reutiliza a vaga central quando todas as vagas estão ocupadas.
+          const spot = this.freeShelfSpot(s.to, SHELVES[s.shelf].rotY === 0, a)
+          if (!spot) {
+            this.holdAt(a, dt)
+            break
+          }
+          a.hold = a.turn = undefined
+          s.to = a.spot = spot
+        }
+        // Só a prateleira e o caixa exigem chegar ao ponto exato.
+        const passing = !s.shelf && a.steps[a.i + 1]?.k !== 'pay'
+        const reached = s.door === 'exit' ? a.z >= FRONT_WALK : dist([a.x, a.z], s.to) < WAYPOINT_R
+        if (passing && reached) {
           this.next(a)
           break
         }
-        if (this.moveToward(a, s.to, dt)) this.next(a)
+        const lane = s.door === 'enter' || s.door === 'exit' ? s.door : insideStore(...s.to) ? 'store' : 'sidewalk'
+        if (this.moveToward(a, s.to, dt, lane)) this.next(a)
         break
       }
       case 'wait': {
@@ -537,7 +530,7 @@ export class Crowd {
             this.waiting.shift()
             this.queue.push(a)
             a.queued = true
-            a.hold = undefined
+            a.hold = a.turn = undefined
           } else {
             this.holdAt(a, dt)
             break
@@ -564,7 +557,8 @@ export class Crowd {
         if (a.timer === 0) a.bubble = a.method === 'PIX' ? 'Pix' : 'Cartão'
         a.timer += dt
         if (a.timer >= s.t) {
-          a.bubble = a.totalCents ? 'Pago' : null
+          a.bubble = 'Pago'
+          a.paidTime = 2.5
           a.carrying = true
           this.serving = null
           this.queue = this.queue.filter((q) => q !== a)
@@ -576,6 +570,8 @@ export class Crowd {
   }
 
   private next(a: Agent) {
+    a.turn = undefined
+    a.retry = undefined
     a.i++
     a.timer = 0
     if (a.i >= a.steps.length) this.finish(a)
@@ -583,6 +579,7 @@ export class Crowd {
 
   private finish(a: Agent) {
     a.done = true
+    if (this.entering === a) this.entering = undefined
     this.queue = this.queue.filter((q) => q !== a)
     this.waiting = this.waiting.filter((q) => q !== a)
     if (this.serving === a.id) this.serving = null
@@ -590,16 +587,15 @@ export class Crowd {
     this.bump()
   }
 
-  /** Lugar de olhar a prateleira que ninguém reservou: no centro ou 70 cm para cada lado ao longo dela. */
-  private freeShelfSpot(base: XZ, alongX: boolean, me: Agent): XZ {
-    for (const off of [0, 0.7, -0.7]) {
+  /** Lugar de olhar a prateleira que ninguém reservou: no centro ou 85 cm para cada lado ao longo dela. */
+  private freeShelfSpot(base: XZ, alongX: boolean, me: Agent): XZ | undefined {
+    for (const off of [0, 0.85, -0.85]) {
       const c: XZ = alongX ? [base[0] + off, base[1]] : [base[0], base[1] + off]
-      if (this.free(c[0], c[1]) && !this.list().some((o) => o !== me && o.spot && dist(o.spot, c) < 0.62)) return c
+      if (free(c[0], c[1]) && !this.list().some((o) => o !== me && o.spot && dist(o.spot, c) < 0.8)) return c
     }
-    return base
   }
 
-  /** Vai até uma vaga livre do piso e espera ali (fila do caixa cheia). */
+  /** Vai até uma vaga livre do piso e espera ali. */
   private holdAt(a: Agent, dt: number) {
     if (!a.hold) a.hold = HOLD_SPOTS.find((s) => !this.list().some((o) => o !== a && o.hold === s))
     const spot = a.hold ?? [a.x, a.z]
@@ -612,116 +608,37 @@ export class Crowd {
     }
   }
 
-  /** Dá para pisar aqui? (móveis da loja e parede da fachada, com 15 cm de folga) */
-  private free(x: number, z: number) {
-    // fachada: só se atravessa pela porta
-    if (Math.abs(z - DOOR[1]) < 0.3 && Math.abs(x) <= 6.3 && Math.abs(x - DOOR[0]) > 0.9) return false
-    if (!insideStore(x, z)) return true
-    return !OBSTACLES.some((o) => Math.abs(x - o.x) < o.hx + 0.15 && Math.abs(z - o.z) < o.hz + 0.15)
-  }
-
-  /**
-   * Anda até `to` desviando de quem está no caminho: quem vê alguém logo à frente contorna pela direita
-   * (nos encontros de frente os dois cedem para o próprio lado direito e se cruzam) e diminui o passo
-   * perto do outro. Se não houver por onde desviar (móveis dos dois lados), espera; passados 2,5 s ignora
-   * os outros por 1,2 s, para um aperto nunca travar a cena.
-   */
-  private moveToward(a: Agent, to: XZ, dt: number): boolean {
-    const dx = to[0] - a.x
-    const dz = to[1] - a.z
+  private moveToward(a: Agent, to: XZ, dt: number, lane: Lane = 'store'): boolean {
+    if (a.retry && (a.retry -= dt) > 0) {
+      a.anim = 'idle'
+      return false
+    }
+    const others = this.list().filter((b) => b !== a)
+    let target = a.turn ?? to
+    if (!clearPath(a, target[0], target[1], others, lane)) {
+      if (a.turn && clearPath(a, to[0], to[1], others, lane)) a.turn = to
+      else a.turn = detour(a, to, others, lane)
+      if (!a.turn) {
+        a.anim = 'idle'
+        a.retry = 0.2
+        return false
+      }
+      target = a.turn
+    }
+    const dx = target[0] - a.x
+    const dz = target[1] - a.z
     const d = Math.hypot(dx, dz)
-    let ux = d > 1e-6 ? dx / d : 0
-    let uz = d > 1e-6 ? dz / d : 0
-    // fwd: fração do passo para a frente; lat: desvio lateral (positivo = para a direita de quem anda)
-    let fwd = 1
-    let lat = 0
-    if ((a.ghost ?? 0) > 0) a.ghost = (a.ghost ?? 0) - dt
-    else if (d > 0.05) {
-      let steer = 0
-      let slow = 1
-      for (const b of this.agents.values()) {
-        if (b === a || b.done) continue
-        const rx = b.x - a.x
-        const rz = b.z - a.z
-        const r = Math.hypot(rx, rz)
-        if (r >= AVOID_R) continue
-        const ahead = r < 1e-3 ? 1 : (rx * ux + rz * uz) / r
-        if (ahead < 0.2) continue // atrás ou do lado: não atrapalha
-        // lado do desvio: para longe de quem está do outro lado; se estiver em cima, desempata pelo id
-        const lateral = rx * -uz + rz * ux
-        const toLeft = Math.abs(lateral) > 0.04 ? lateral > 0 : a.id > b.id
-        steer += (toLeft ? -1 : 1) * (0.4 + (1 - r / AVOID_R))
-        // reduz o passo perto do outro, mas ainda chega ao destino; só para de vez quando vai encostar
-        slow = Math.min(slow, r < 0.35 ? 0 : Math.max(0.15, (r - 0.35) / (AVOID_R - 0.35)))
-      }
-      if (steer !== 0) {
-        const want = Math.max(-1, Math.min(1, steer * 1.2)) * 0.7
-        const options: [number, number][] = [
-          [slow, want],
-          [slow, -want],
-          [slow, 0],
-        ]
-        const pick = options.find(([f, l]) => {
-          if (Math.hypot(f, l) < 0.08) return false
-          const vx = ux * f - uz * l
-          const vz = uz * f + ux * l
-          return this.free(a.x + vx * 0.35, a.z + vz * 0.35)
-        })
-        if (pick) [fwd, lat] = pick
-        else {
-          // sem por onde desviar: espera (e depois de 2,5 s ignora os outros por um instante)
-          a.anim = 'idle'
-          a.blocked = (a.blocked ?? 0) + dt
-          if (a.blocked > 2.5) {
-            a.ghost = 1.2
-            a.blocked = 0
-          }
-          return false
-        }
-      }
-      a.blocked = 0
+    const step = Math.min(d, a.speed * dt)
+    if (d > 0.02) a.heading += wrapAngle(Math.atan2(dx, dz) - a.heading) * Math.min(1, dt * 10)
+    a.walkPhase += step * 4.8 / a.look.scale
+    if (step === d) {
+      a.x = target[0]
+      a.z = target[1]
+      a.turn = undefined
+      return target === to
     }
-    const vx = ux * fwd - uz * lat
-    const vz = uz * fwd + ux * lat
-    const step = a.speed * dt
-    if (d > 0.02 && Math.hypot(vx, vz) > 0.05) {
-      const target = Math.atan2(vx, vz)
-      a.heading += wrapAngle(target - a.heading) * Math.min(1, dt * 10)
-    }
-    a.walkPhase += (dt * a.speed * Math.min(1, Math.hypot(vx, vz)) * 4.8) / a.look.scale
-    if (lat === 0 && d <= step * fwd) {
-      a.x = to[0]
-      a.z = to[1]
-      return true
-    }
-    let nx = a.x + vx * step
-    let nz = a.z + vz * step
-    // separação: quem está encostado em alguém é empurrado para fora (cada um só empurra a si mesmo)
-    if ((a.ghost ?? 0) <= 0) {
-      let px = 0
-      let pz = 0
-      for (const b of this.agents.values()) {
-        if (b === a || b.done) continue
-        const rx = a.x - b.x
-        const rz = a.z - b.z
-        const r = Math.hypot(rx, rz)
-        if (r >= SEPARATION) continue
-        const w = (SEPARATION - r) / SEPARATION
-        if (r < 0.02) {
-          px += Math.cos(a.id * 2.4) * w
-          pz += Math.sin(a.id * 2.4) * w
-        } else {
-          px += (rx / r) * w
-          pz += (rz / r) * w
-        }
-      }
-      if ((px || pz) && this.free(nx + px * step, nz + pz * step)) {
-        nx += px * step
-        nz += pz * step
-      }
-    }
-    a.x = nx
-    a.z = nz
+    a.x += dx * step / d
+    a.z += dz * step / d
     return false
   }
 

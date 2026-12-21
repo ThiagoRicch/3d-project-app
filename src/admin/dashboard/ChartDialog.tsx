@@ -1,18 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ChartNoAxesCombined, Save, Settings2, Table2, X } from 'lucide-react'
+import {
+  ChartArea, ChartBar, ChartColumn, ChartColumnStacked, ChartLine, ChartNoAxesCombined, ChartPie,
+  Donut, Save, Settings2, Table2, X, type LucideIcon,
+} from 'lucide-react'
 import { dataset, ranking, types, valueText, type Config, type Analysis } from './model'
 import { Plot } from './Plot'
 import { Notice } from '../../shared/ui'
 import { errorMessage } from '../../api/client'
 
-export function TypeSelect({ config, onChange, busy }: {
-  config: Config; onChange: (type: Config['type']) => void; busy?: boolean
-}) {
-  return <select className="viz-select" disabled={busy} aria-label={'Tipo de gráfico · ' + config.title}
-    value={config.type} onChange={e => onChange(e.target.value as Config['type'])}>
-    {Object.entries(types).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-  </select>
-}
+const chartIcons = {
+  column: ChartColumn, bar: ChartBar, line: ChartLine, area: ChartArea,
+  pie: ChartPie, donut: Donut, stacked: ChartColumnStacked,
+} satisfies Record<Config['type'], LucideIcon>
+const chartTypes = Object.keys(chartIcons) as Config['type'][]
 
 export interface OpenChart {
   config: Config
@@ -92,7 +92,7 @@ export function ChartDialog({entry, report, simulated, save, close}: Props) {
 
   const controls = [
     ['showLegend','Exibir legenda'], ['showLabels','Exibir valores'],
-    ['fullWidth','Largura completa'], ['visible','Exibir no painel'],
+    ['fullWidth','Largura completa'],
   ] as const
   const valid = draft.title.trim() && draft.itemLimit >= 3 && draft.itemLimit <= 20 &&
     Number.isInteger(draft.itemLimit) && draft.sortOrder >= 1 && draft.sortOrder <= 999 && Number.isInteger(draft.sortOrder)
@@ -108,7 +108,6 @@ export function ChartDialog({entry, report, simulated, save, close}: Props) {
           <p>{draft.subtitle}</p>
         </div>
         <div className="viz-tools">
-          <TypeSelect config={draft} busy={busy} onChange={type => { change({type}); setTable(false) }} />
           <button aria-pressed={table} title="Ver tabela de dados" aria-label="Ver tabela de dados" onClick={() => setTable(!table)}>
             {table ? <ChartNoAxesCombined/> : <Table2/>}
           </button>
@@ -126,6 +125,19 @@ export function ChartDialog({entry, report, simulated, save, close}: Props) {
           </table>
         </div> : <Plot config={draft} data={data}/>}
         {settings && <fieldset className="viz-editor" disabled={busy}>
+          <div role="group" aria-labelledby="viz-type-label">
+            <strong id="viz-type-label">Tipo de gráfico</strong>
+            <div className="viz-types">
+              {chartTypes.map(type => {
+                const Icon = chartIcons[type]
+                return <button key={type} type="button" data-type={type} aria-pressed={draft.type === type}
+                  aria-label={types[type]} title={types[type]} onClick={() => { change({type}); setTable(false) }}>
+                  <Icon size={19} aria-hidden="true" />
+                  {type === 'bar' ? 'Barras' : types[type]}
+                </button>
+              })}
+            </div>
+          </div>
           <label className="field">Título<input required maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/></label>
           <label className="field">Subtítulo<textarea maxLength={160} rows={2} value={draft.subtitle} onChange={e => change({subtitle:e.target.value})}/></label>
           <label className="field">Texto da legenda<input maxLength={64} placeholder="Automático" value={draft.legend ?? ''} onChange={e => change({legend:e.target.value})}/></label>

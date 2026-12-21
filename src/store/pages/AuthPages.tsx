@@ -1,5 +1,5 @@
 import { ThemeButton } from '../../shared/appearance'
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, LoaderCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, LoaderCircle, User } from 'lucide-react'
 import { LoginIllustration } from './LoginIllustration'
 import { splitBrand } from '../../shared/brand'
 import { useStoreInfo } from '../../shared/useStoreInfo'
@@ -20,12 +20,110 @@ function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+function AccessPanel({ label, children }: { label: string; children: ReactNode }) {
+  const storeName = useStoreInfo()?.name ?? ''
+  const brand = splitBrand(storeName)
+  return (
+    <main className="login">
+      <LoginIllustration />
+      <ThemeButton />
+      <section className="login-panel" aria-label={label}>
+        <Link className="login-brand" to="/" aria-label={storeName}>
+          <img src="/mark.svg" width="60" height="55" alt="" />
+          {brand.sub ? (
+            <span>
+              {brand.main}
+              <small>{brand.sub}</small>
+            </span>
+          ) : (
+            <span>{brand.main}</span>
+          )}
+        </Link>
+        {children}
+      </section>
+    </main>
+  )
+}
+
+interface CredentialsProps {
+  email: string
+  password: string
+  onEmail: (value: string) => void
+  onPassword: (value: string) => void
+  registering?: boolean
+}
+
+function Credentials({ email, password, onEmail, onPassword, registering = false }: CredentialsProps) {
+  const [show, setShow] = useState(false)
+  return (
+    <>
+      <label className="field">
+        <span>E-mail</span>
+        <span className="login-input">
+          <Mail size={19} aria-hidden="true" />
+          <input
+            type="email"
+            placeholder="seu@email.com"
+            required
+            autoComplete={registering ? 'email' : 'username'}
+            value={email}
+            onChange={(e) => onEmail(e.target.value)}
+          />
+        </span>
+      </label>
+      <div className="field">
+        <div className="row row-between">
+          <label htmlFor="password">Senha</label>
+          {!registering && <Link to="/esqueci-senha">Esqueci minha senha</Link>}
+        </div>
+        <div className="login-input">
+          <LockKeyhole size={19} aria-hidden="true" />
+          <input
+            id="password"
+            placeholder={registering ? 'Crie uma senha' : 'Digite sua senha'}
+            type={show ? 'text' : 'password'}
+            required
+            minLength={registering ? 10 : undefined}
+            aria-describedby={registering ? 'password-hint' : undefined}
+            autoComplete={registering ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(e) => onPassword(e.target.value)}
+          />
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
+            onClick={() => setShow(!show)}
+          >
+            {show ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
+        {registering && (
+          <small id="password-hint">Use pelo menos 10 caracteres, com letras e números. Evite senhas comuns.</small>
+        )}
+      </div>
+    </>
+  )
+}
+
+function AccessButton({ busy, pending, children }: { busy: boolean; pending: string; children: ReactNode }) {
+  return (
+    <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+      {busy ? (
+        <>
+          <LoaderCircle className="login-wait" size={18} /> {pending}
+        </>
+      ) : (
+        <>
+          {children} <ArrowRight size={18} />
+        </>
+      )}
+    </button>
+  )
+}
+
 /** Login. Serve cliente (/entrar) e a dona da loja (/admin/entrar): o destino depende do papel. */
 export function LoginPage({ admin = false }: { admin?: boolean }) {
-  const info = useStoreInfo()
-  const storeName = info?.name ?? ''
-  const brand = splitBrand(storeName)
-  const [show, setShow] = useState(false)
   const { user, login, loading } = useAuth()
   const nav = useNavigate()
   const [params] = useSearchParams()
@@ -49,7 +147,6 @@ export function LoginPage({ admin = false }: { admin?: boolean }) {
       nav(u.role === 'ADMIN' ? '/admin' : next && next.startsWith('/') ? next : '/', { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.code === 'TOTP_NECESSARIO') {
-        setShow(false)
         setNeedTotp(true)
         setError(null)
       } else {
@@ -61,133 +158,69 @@ export function LoginPage({ admin = false }: { admin?: boolean }) {
   }
 
   return (
-    <main className="login">
-      <LoginIllustration />
-      <ThemeButton />
-      <section className="login-panel" aria-label="Acesso à conta">
-        <Link className="login-brand" to="/" aria-label={storeName}>
-          <img src="/mark.svg" width="60" height="55" alt="" />
-          {brand.sub ? (
-            <span>
-              {brand.main}
-              <small>{brand.sub}</small>
-            </span>
-          ) : (
-            <span>{brand.main}</span>
-          )}
-        </Link>
-        {loading ? (
-          <Spinner label="Verificando sessão…" />
-        ) : (
-          <>
-            <h1>{needTotp ? 'Verificação em duas etapas' : admin ? 'Entrar no painel' : 'Entrar na conta'}</h1>
-            {needTotp && <p className="login-intro">Digite o código de seis dígitos do seu aplicativo autenticador.</p>}
-            <form className="stack" onSubmit={submit}>
-              {error && <Notice kind="error">{error}</Notice>}
-              {!needTotp && (
-                <>
-                  <label className="field">
-                    <span>E-mail</span>
-                    <span className="login-input">
-                      <Mail size={19} aria-hidden="true" />
-                      <input
-                        type="email"
-                        placeholder="seu@email.com"
-                        required
-                        autoComplete="username"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                      />
-                    </span>
-                  </label>
-                  <div className="field">
-                    <div className="row row-between">
-                      <label htmlFor="password">Senha</label>
-                      <Link to="/esqueci-senha">Esqueci minha senha</Link>
-                    </div>
-                    <div className="login-input">
-                      <LockKeyhole size={19} aria-hidden="true" />
-                      <input
-                        id="password"
-                        placeholder="Digite sua senha"
-                        type={show ? 'text' : 'password'}
-                        required
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                      />
-                      <button
-                        className="icon-btn"
-                        type="button"
-                        aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
-                        onClick={() => setShow(!show)}
-                      >
-                        {show ? <EyeOff size={19} /> : <Eye size={19} />}
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-              {needTotp && (
-                <label className="field">
-                  <span>Código do autenticador</span>
-                  <input
-                    autoFocus
-                    required
-                    minLength={6}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={totp}
-                    onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="000000"
-                  />
-                </label>
-              )}
-              <button className="btn btn-primary btn-block" disabled={busy}>
-                {busy ? (
-                  <>
-                    <LoaderCircle className="login-wait" size={18} /> Entrando…
-                  </>
-                ) : (
-                  <>
-                    {needTotp ? 'Confirmar código' : 'Entrar'} <ArrowRight size={18} />
-                  </>
-                )}
+    <AccessPanel label="Acesso à conta">
+      {loading ? (
+        <Spinner label="Verificando sessão…" />
+      ) : (
+        <>
+          <h1>{needTotp ? 'Verificação em duas etapas' : admin ? 'Entrar no painel' : 'Entrar na conta'}</h1>
+          {needTotp && <p className="login-intro">Digite o código de seis dígitos do seu aplicativo autenticador.</p>}
+          <form className="stack" onSubmit={submit}>
+            {error && <Notice kind="error">{error}</Notice>}
+            {!needTotp && (
+              <Credentials email={email} password={password} onEmail={setEmail} onPassword={setPassword} />
+            )}
+            {needTotp && (
+              <label className="field">
+                <span>Código do autenticador</span>
+                <input
+                  autoFocus
+                  required
+                  minLength={6}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="000000"
+                />
+              </label>
+            )}
+            <AccessButton busy={busy} pending="Entrando…">
+              {needTotp ? 'Confirmar código' : 'Entrar'}
+            </AccessButton>
+          </form>
+          <div className="login-footer">
+            {needTotp ? (
+              <button
+                className="link-btn"
+                disabled={busy}
+                onClick={() => {
+                  setNeedTotp(false)
+                  setTotp('')
+                  setError(null)
+                }}
+              >
+                <ArrowLeft size={15} /> Usar outra conta
               </button>
-            </form>
-            <div className="login-footer">
-              {needTotp ? (
-                <button
-                  className="link-btn"
-                  disabled={busy}
-                  onClick={() => {
-                    setNeedTotp(false)
-                    setTotp('')
-                    setError(null)
-                  }}
-                >
-                  <ArrowLeft size={15} /> Usar outra conta
-                </button>
-              ) : admin ? (
-                <Link to="/">
-                  <ArrowLeft size={15} /> Voltar à loja
-                </Link>
-              ) : (
-                <span>
-                  Ainda não tem conta? <Link to="/cadastro">Criar conta</Link>
-                </span>
-              )}
-            </div>
-          </>
-        )}
-      </section>
-    </main>
+            ) : admin ? (
+              <Link to="/">
+                <ArrowLeft size={15} /> Voltar à loja
+              </Link>
+            ) : (
+              <span>
+                Ainda não tem conta? <Link to="/cadastro">Criar conta</Link>
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </AccessPanel>
   )
 }
 
 export function RegisterPage() {
-  const [form, setForm] = useState({ name: '', email: '', password: '', acceptTerms: false })
+  const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -208,77 +241,56 @@ export function RegisterPage() {
 
   if (done) {
     return (
-      <AuthCard title="Confirme seu e-mail">
-        <Notice kind="success">
-          Enviamos um e-mail para <strong>{form.email}</strong> com o link para confirmar sua conta. O link vale por 24
-          horas.
-        </Notice>
-        <p className="muted small">
-          Ambiente de desenvolvimento: nenhum e-mail sai de verdade. O link aparece no terminal da API (linha “E-MAIL
-          simulado”).
-        </p>
-        <Link className="btn btn-primary" to="/entrar">
-          Ir para o login
-        </Link>
-      </AuthCard>
+      <AccessPanel label="Confirmação de cadastro">
+        <h1>Confirme seu e-mail</h1>
+        <div className="stack">
+          <Notice kind="success">
+            Enviamos um e-mail para <strong>{form.email.trim()}</strong> com o link para confirmar sua conta.
+            O link vale por 24 horas.
+          </Notice>
+          <p className="muted small">
+            No ambiente de desenvolvimento, o envio é simulado. O link aparece no terminal da API na linha “E-MAIL simulado”.
+          </p>
+          <Link className="btn btn-primary" to="/entrar">
+            Ir para o login <ArrowRight size={18} />
+          </Link>
+        </div>
+      </AccessPanel>
     )
   }
+
   return (
-    <AuthCard title="Criar conta">
-      <form className="stack" onSubmit={submit}>
+    <AccessPanel label="Cadastro">
+      <h1>Criar conta</h1>
+      <form className="stack register-form" onSubmit={submit}>
         {error && <Notice kind="error">{error}</Notice>}
         <label className="field">
           <span>Nome</span>
-          <input
-            required
-            maxLength={120}
-            autoComplete="name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span>E-mail</span>
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span>Senha</span>
-          <input
-            type="password"
-            required
-            minLength={10}
-            autoComplete="new-password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-          />
-          <small className="muted">Mínimo de 10 caracteres, misturando letras e números. Evite senhas comuns.</small>
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.acceptTerms}
-            onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })}
-            required
-          />
-          <span>
-            Li e aceito o tratamento dos meus dados para fins de compra e entrega, conforme a LGPD. Posso exportar ou excluir
-            minha conta a qualquer momento.
+          <span className="login-input">
+            <User size={19} aria-hidden="true" />
+            <input
+              placeholder="Seu nome"
+              required
+              maxLength={120}
+              autoComplete="name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
           </span>
         </label>
-        <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Criando…' : 'Criar conta'}
-        </button>
+        <Credentials
+          registering
+          email={form.email}
+          password={form.password}
+          onEmail={(email) => setForm({ ...form, email })}
+          onPassword={(password) => setForm({ ...form, password })}
+        />
+        <AccessButton busy={busy} pending="Criando…">Criar conta</AccessButton>
       </form>
-      <p className="muted">
-        Já tem conta? <Link to="/entrar">Entrar</Link>
-      </p>
-    </AuthCard>
+      <div className="login-footer">
+        <span>Já tem conta? <Link to="/entrar">Entrar</Link></span>
+      </div>
+    </AccessPanel>
   )
 }
 

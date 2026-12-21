@@ -84,8 +84,8 @@ src/
 Acesse `/admin/dashboard` com a API atualizada. Os indicadores do topo sempre vêm da loja. Se os últimos 14 dias estiverem sem vendas ao abrir, a área de gráficos inicia em **Demonstração**. O seletor de origem permite consultar apenas as vendas reais. Os exemplos ficam no navegador e usam os produtos do catálogo.
 
 - Selecione de hoje até 90 dias. Em **Produtos**, pesquise por nome, SKU ou categoria e ordene por volume ou receita. O filtro **Sem vendas** mostra produtos sem giro.
-- O seletor de tipo na faixa de cada gráfico salva imediatamente para a loja. **Expandir** abre uma visão ampliada com tabela de valores. Use as setas sobre o gráfico para inspecionar os pontos. Feche com Esc ou pelo botão de fechar.
-- Em **Personalizar**, ajuste a prévia e use **Salvar** para confirmar. Fechar sem salvar descarta a edição. A aba **Configurações** também permite reativar gráficos ocultos.
+- **Expandir** abre uma visão ampliada com tabela de valores. Use as setas sobre o gráfico para inspecionar os pontos. Feche com Esc ou pelo botão de fechar.
+- Em **Personalizar**, escolha um dos botões em **Tipo de gráfico**, confira a prévia e use **Salvar** para confirmar. Fechar sem salvar descarta a edição.
 - As receitas de produto e categoria excluem frete. O ticket médio por dia usa o valor total dividido pela quantidade de vendas daquele dia. Nos gráficos com duas séries, pizza e rosca comparam os totais dos canais no período.
 
-As preferências ficam em `dashboard_charts` e o histórico em `dashboard_chart_history` no PostgreSQL. O README da API inclui consultas para monitoramento.
+A visibilidade dos gráficos é administrada no banco pelo campo `visible` da tabela `dashboard_charts`. As preferências ficam em `dashboard_charts` e o histórico em `dashboard_chart_history` no PostgreSQL. O README da API inclui consultas para monitoramento.

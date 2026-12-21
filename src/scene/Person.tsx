@@ -70,7 +70,7 @@ export function PersonView({ agent, step, hidden }: { agent: Agent; step: (dt: n
       </group>
       {bubble && (
         <Html position={[0, 2.26, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="bubble">{bubble}</div>
+          <div className="bubble" data-paid={bubble === 'Pago'}>{bubble}</div>
         </Html>
       )}
     </group>
