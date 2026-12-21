@@ -1,0 +1,81 @@
+/* Uma pequena folha com o canto dobrado, em contraste com a superfície do painel. */
+.data-tip {
+  --note-paper: #25232e;
+  --note-text: #fff;
+  --note-muted: #d6d3df;
+  --note-fold: #c9a2ff;
+  width: max-content;
+  max-width: min(248px, 72vw);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 8px #16102426);
+  animation: note-appear 150ms cubic-bezier(.22,.72,.2,1) both;
+}
+[data-theme='dark'] .data-tip {
+  --note-paper: #fcfbff;
+  --note-text: #231d30;
+  --note-muted: #645e72;
+  --note-fold: #ba90ee;
+}
+.data-tip-note {
+  position: relative;
+  padding: 10px 15px 11px;
+  background: var(--note-paper);
+  color: var(--note-text);
+  border-radius: 9px 0 9px 9px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  font: 500 12px/1.38 'DM Sans Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.data-tip-note::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  border-bottom-left-radius: 4px;
+  background: var(--note-fold);
+}
+.data-tip-heading, .data-tip-detail, .data-tip-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.data-tip-heading {
+  padding-right: 12px;
+  font-size: 13px;
+  font-weight: 680;
+}
+.data-tip-note i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #27213218;
+}
+.data-tip-value {
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin: 2px 0 4px;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+.data-tip-value small {
+  color: var(--note-muted);
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: normal;
+}
+.data-tip-detail { color: var(--note-muted); margin-top: 2px; }
+.data-tip-detail b { color: var(--note-text); margin-left: auto; padding-left: 6px; font-weight: 650; }
+@keyframes note-appear {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .data-tip { animation: none; }
+}

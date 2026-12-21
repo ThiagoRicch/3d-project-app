@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "_comment": "Liste aqui os modelos .glb que estão nesta pasta. Veja docs/ASSETS.md. Exemplo: \"shelf_pens\": { \"file\": \"shelf_pens.glb\" }",
+  "models": {}
+}
