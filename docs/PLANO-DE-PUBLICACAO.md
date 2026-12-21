@@ -72,11 +72,11 @@ A raiz Java citada abaixo é `src/main/java/com/example/_d_project_api/`. As con
 
 - [x] Ler `vite.config.ts`, `src/api/client.ts`, `src/api/sse.ts` e `src/App.tsx`. O proxy do Vite funciona durante `npm run dev`. O build estático precisa do Worker. Manter o proxy local de `/api` e `/uploads` e as chamadas relativas do navegador. **Feito:** proxy do Vite e chamadas relativas mantidos; `npm run dev` inalterado.
 - [x] Adicionar Wrangler às dependências de desenvolvimento e atualizar `package-lock.json`. Criar `worker/index.ts` fora de `src/`, com tipagem e teste próprios. O `tsconfig.json` atual não cobre essa pasta. Adicionar verificação do Worker ao processo de build e ignorar `.wrangler/`, `.dev.vars` e variantes locais no Git. **Feito:** `wrangler` 4.176 e `@cloudflare/workers-types` nas devDependencies (lockfile atualizado); `worker/index.ts` com `worker/tsconfig.json` próprio; o `build` agora confere os tipos do Worker; `.wrangler/` e `.dev.vars*` ignorados (exceto `.dev.vars.example`). 16 testes do Worker.
-- [x] Criar `wrangler.jsonc`. O exemplo é um ponto de partida. Substituir a data por uma data de compatibilidade suportada no formato AAAA-MM-DD, escolher nomes disponíveis e conferir a [configuração de SPA](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/) e a [prioridade das rotas](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/). **Feito:** `compatibility_date` 2026-12-17 (a do workerd instalado, aceita pelo `wrangler dev`). Nome `aurora-hml` e bucket `aurora-produtos-hml` são sugestões: confirmar disponibilidade na conta. `API_ORIGIN` está com marcador e deve ser preenchido com a URL do Render.
+- [x] Criar `wrangler.jsonc`. O exemplo é um ponto de partida. Substituir a data por uma data de compatibilidade suportada no formato AAAA-MM-DD, escolher nomes disponíveis e conferir a [configuração de SPA](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/) e a [prioridade das rotas](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/). **Feito:** `compatibility_date` 2026-12-17 (a do workerd instalado, aceita pelo `wrangler dev`). Nome `3d-project-app` e bucket `aurora-produtos-hml` são sugestões: confirmar disponibilidade na conta. `API_ORIGIN` está com marcador e deve ser preenchido com a URL do Render.
 
 ```json
 {
-  "name": "aurora-hml",
+  "name": "3d-project-app",
   "main": "worker/index.ts",
   "compatibility_date": "<DATA_VALIDADA>",
   "assets": {
