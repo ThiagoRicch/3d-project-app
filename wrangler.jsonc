@@ -12,7 +12,7 @@
   },
   "vars": {
     // Origem HTTPS do serviço no Render, sem caminho. Preencher depois de criar o serviço.
-    "API_ORIGIN": "https://SERVICO-RENDER.onrender.com"
+    "API_ORIGIN": "https://threed-project-api.onrender.com"
   },
   "r2_buckets": [{ "binding": "PRODUCT_IMAGES", "bucket_name": "aurora-produtos-hml" }],
   "observability": { "enabled": true }
