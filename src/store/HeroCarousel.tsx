@@ -16,7 +16,6 @@ export interface HeroSlide {
   image: string
 }
 
-const SLIDE_MS = 6500
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 function onReducedChange(update: () => void) {
   reduced.addEventListener('change', update)
@@ -29,21 +28,20 @@ function scrollToId(to: string, smooth: boolean) {
 
 /**
  * Destaque de abertura da vitrine, em tela cheia, com a faixa de miniaturas logo abaixo.
- * Troca sozinho, mas para quando o mouse ou o foco está nele, quando a pessoa aperta "pausar" e quando o
- * sistema pede menos movimento. Também aceita deslizar o dedo.
+ * O foco de teclado nos links preserva o slide. Os controles fixos continuam permitindo a troca automática.
  */
 export function HeroCarousel({ slides, section, aside }: { slides: HeroSlide[]; section?: string; aside?: ReactNode }) {
   const n = slides.length
   const selected = slides.findIndex((slide) => slide.id === section)
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
-  const [hover, setHover] = useState(false)
-  const [focus, setFocus] = useState(false)
+  const [linkFocused, setLinkFocused] = useState(false)
+  const [visible, setVisible] = useState(() => !document.hidden)
   const [inView, setInView] = useState(true)
   const viewport = useRef<HTMLDivElement>(null)
   const reduce = useSyncExternalStore(onReducedChange, () => reduced.matches)
   const active = Math.min(index, n - 1)
-  const playing = n > 1 && inView && !reduce && !paused && !hover && !focus
+  const playing = n > 1 && visible && inView && !reduce && !paused && !linkFocused
 
   const drag = useRef<number | null>(null)
   const swiped = useRef(false)
@@ -58,19 +56,19 @@ export function HeroCarousel({ slides, section, aside }: { slides: HeroSlide[]; 
 
   // Ao ler os resultados, mantém a miniatura do destaque selecionado.
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => setInView(entry.intersectionRatio >= 0.45),
-      { threshold: 0.45 },
-    )
+    const observer = new IntersectionObserver((entries) => {
+      const latest = entries[entries.length - 1]
+      setInView(latest.intersectionRatio >= 0.45)
+    }, { threshold: 0.45 })
     if (viewport.current) observer.observe(viewport.current)
     return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
-    if (!playing) return
-    const t = window.setTimeout(() => setIndex((active + 1) % n), SLIDE_MS)
-    return () => window.clearTimeout(t)
-  }, [playing, active, n])
+    const syncVisibility = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', syncVisibility)
+    return () => document.removeEventListener('visibilitychange', syncVisibility)
+  }, [])
 
   return (
     <div className="hero-wrap">
@@ -78,17 +76,13 @@ export function HeroCarousel({ slides, section, aside }: { slides: HeroSlide[]; 
         className="hero-carousel"
         aria-roledescription="carousel"
         aria-label="Destaques da loja"
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-        onFocus={() => setFocus(true)}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false)
-        }}
       >
         <div
           ref={viewport}
           className="hc-viewport"
           aria-live={playing ? 'off' : 'polite'}
+          onFocus={(e) => setLinkFocused(e.target.matches(':focus-visible'))}
+          onBlur={() => setLinkFocused(false)}
           onDragStart={(e) => e.preventDefault()}
           onPointerDown={(e) => {
             drag.current = e.clientX
@@ -183,7 +177,13 @@ export function HeroCarousel({ slides, section, aside }: { slides: HeroSlide[]; 
                   onClick={() => go(k)}
                 >
                   <span className="hc-dot-pill">
-                    {k === active && <span key={active} className={`hc-dot-fill ${playing ? '' : 'is-still'}`} style={{ animationDuration: `${SLIDE_MS}ms` }} />}
+                    {/* A própria barra marca o tempo restante, inclusive depois de uma pausa. */}
+                    {k === active && (
+                      <span
+                        className={`hc-dot-fill ${playing ? '' : 'is-still'}`}
+                        onAnimationEnd={() => go(active + 1)}
+                      />
+                    )}
                   </span>
                 </button>
               ))}

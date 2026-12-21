@@ -9,6 +9,7 @@
 }
 .hc-viewport {
   display: grid;
+  touch-action: pan-y pinch-zoom;
 }
 .hc-slide {
   grid-area: 1 / 1;
@@ -236,7 +237,7 @@
   border-radius: 999px;
   background: #fff;
   transform-origin: left;
-  animation: hc-fill linear forwards;
+  animation: hc-fill 6.5s linear forwards;
 }
 .hc-dot-fill.is-still {
   animation-play-state: paused;
