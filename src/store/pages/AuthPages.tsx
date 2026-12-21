@@ -54,6 +54,7 @@ interface CredentialsProps {
 }
 
 function Credentials({ email, password, onEmail, onPassword, registering = false }: CredentialsProps) {
+  const recoveryOff = useStoreInfo()?.signupEnabled === false
   const [show, setShow] = useState(false)
   return (
     <>
@@ -74,7 +75,7 @@ function Credentials({ email, password, onEmail, onPassword, registering = false
       <div className="field">
         <div className="row row-between">
           <label htmlFor="password">Senha</label>
-          {!registering && <Link to="/esqueci-senha">Esqueci minha senha</Link>}
+          {!registering && !recoveryOff && <Link to="/esqueci-senha">Esqueci minha senha</Link>}
         </div>
         <div className="login-input">
           <LockKeyhole size={19} aria-hidden="true" />
@@ -125,6 +126,7 @@ function AccessButton({ busy, pending, children }: { busy: boolean; pending: str
 /** Login. Serve cliente (/entrar) e a dona da loja (/admin/entrar): o destino depende do papel. */
 export function LoginPage({ admin = false }: { admin?: boolean }) {
   const { user, login, loading } = useAuth()
+  const signupOff = useStoreInfo()?.signupEnabled === false
   const nav = useNavigate()
   const [params] = useSearchParams()
   const next = params.get('next')
@@ -209,7 +211,11 @@ export function LoginPage({ admin = false }: { admin?: boolean }) {
               </Link>
             ) : (
               <span>
-                Ainda não tem conta? <Link to="/cadastro">Criar conta</Link>
+                {signupOff ? null : (
+                  <>
+                    Ainda não tem conta? <Link to="/cadastro">Criar conta</Link>
+                  </>
+                )}
               </span>
             )}
           </div>
@@ -219,7 +225,10 @@ export function LoginPage({ admin = false }: { admin?: boolean }) {
   )
 }
 
+const SIGNUP_OFF = 'O cadastro de clientes ainda não está disponível nesta versão de demonstração.'
+
 export function RegisterPage() {
+  const signupOff = useStoreInfo()?.signupEnabled === false
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
@@ -237,6 +246,20 @@ export function RegisterPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (signupOff) {
+    return (
+      <AccessPanel label="Cadastro indisponível">
+        <h1>Cadastro indisponível</h1>
+        <div className="stack">
+          <Notice kind="warn">{SIGNUP_OFF}</Notice>
+          <Link to="/">
+            <ArrowLeft size={15} /> Voltar à loja
+          </Link>
+        </div>
+      </AccessPanel>
+    )
   }
 
   if (done) {
@@ -328,6 +351,7 @@ export function VerifyEmailPage() {
 }
 
 export function ForgotPasswordPage() {
+  const signupOff = useStoreInfo()?.signupEnabled === false
   const [email, setEmail] = useState('')
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -344,7 +368,9 @@ export function ForgotPasswordPage() {
   }
   return (
     <AuthCard title="Esqueci minha senha">
-      {done ? (
+      {signupOff ? (
+        <Notice kind="warn">A recuperação de senha por e-mail ainda não está disponível nesta versão de demonstração.</Notice>
+      ) : done ? (
         <Notice kind="success">
           Se esse e-mail estiver cadastrado, enviaremos as instruções para criar uma nova senha. O link vale por 30 minutos.
         </Notice>

@@ -1,0 +1,6 @@
+# Copie para .dev.vars (ignorado pelo Git) para testar o Worker localmente com `npx wrangler dev --local`.
+# Use valores de TESTE. Nunca coloque aqui o segredo da homologação ou da produção.
+API_ORIGIN=http://127.0.0.1:18080
+ORIGIN_SECRET=troque-por-um-segredo-de-teste-com-32-ou-mais-caracteres
+# Libera http://localhost só neste teste local. NUNCA configure no Worker publicado.
+ALLOW_LOCAL_HTTP=true

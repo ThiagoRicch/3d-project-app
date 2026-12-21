@@ -48,6 +48,15 @@ export function CheckoutPage() {
   const total = useMemo(() => cart.subtotalCents + (quote?.shippingCents ?? 0), [cart.subtotalCents, quote])
 
   if (loading) return <Spinner />
+  if (info?.checkoutEnabled === false)
+    return (
+      <div className="stack">
+        <Notice kind="warn">
+          As compras online ainda não estão disponíveis. Esta é uma versão de demonstração da loja.
+        </Notice>
+        <Link to="/carrinho">← Voltar ao carrinho</Link>
+      </div>
+    )
   if (!user) return <Navigate to="/entrar?next=/checkout" replace />
   if (user.role !== 'CUSTOMER') return <Notice kind="warn">A conta da loja não faz compras. Entre com uma conta de cliente para testar o checkout.</Notice>
   if (cart.lines.length === 0 && !placed.current) return <Navigate to="/carrinho" replace />

@@ -57,6 +57,10 @@ export interface StoreInfo {
   shippingRegions: { name: string; priceCents: number }[]
   preparationNotice: string
   lowStockThreshold?: number
+  /** false = a API recusa pedidos (sem pagamento real). Ausente em APIs antigas = ligado. */
+  checkoutEnabled?: boolean
+  /** false = cadastro e recuperação de senha desligados (sem e-mail real). */
+  signupEnabled?: boolean
 }
 
 export interface Quote {

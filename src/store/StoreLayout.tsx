@@ -139,7 +139,7 @@ export function StoreLayout() {
             {categoryLinks}
           </nav>
           <div className="sf-actions">
-            {!user && (
+            {!user && info?.signupEnabled !== false && (
               <NavLink to="/cadastro" className="sf-outline-pill">
                 Criar conta
               </NavLink>
@@ -202,7 +202,7 @@ export function StoreLayout() {
             ) : (
               <>
                 <Link to="/entrar">Entrar</Link>
-                <Link to="/cadastro">Criar conta</Link>
+                {info?.signupEnabled !== false && <Link to="/cadastro">Criar conta</Link>}
               </>
             )}
             <ThemeButton withLabel />

@@ -66,9 +66,15 @@ export function CartPage() {
           ) : (
             <Notice kind="success">Você ganhou frete grátis!</Notice>
           ))}
-        <button className="btn btn-primary btn-block" onClick={() => nav('/checkout')}>
-          Ir para o pagamento
-        </button>
+        {info?.checkoutEnabled === false ? (
+          <Notice kind="warn">
+            As compras online ainda não estão disponíveis. Esta é uma versão de demonstração da loja.
+          </Notice>
+        ) : (
+          <button className="btn btn-primary btn-block" onClick={() => nav('/checkout')}>
+            Ir para o pagamento
+          </button>
+        )}
         <button className="link-btn" onClick={cart.clear}>
           Esvaziar carrinho
         </button>

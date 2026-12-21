@@ -1,0 +1,19 @@
+{
+  // Worker da homologação da Papelaria Aurora. Segredos (ORIGIN_SECRET) NÃO ficam aqui:
+  // use `npx wrangler secret put ORIGIN_SECRET` ou o painel da Cloudflare.
+  "name": "aurora-hml",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/uploads", "/uploads/*"]
+  },
+  "vars": {
+    // Origem HTTPS do serviço no Render, sem caminho. Preencher depois de criar o serviço.
+    "API_ORIGIN": "https://SERVICO-RENDER.onrender.com"
+  },
+  "r2_buckets": [{ "binding": "PRODUCT_IMAGES", "bucket_name": "aurora-produtos-hml" }],
+  "observability": { "enabled": true }
+}

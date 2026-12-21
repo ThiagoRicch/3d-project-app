@@ -89,3 +89,15 @@ Acesse `/admin/dashboard` com a API atualizada. Os indicadores do topo sempre v�
 - As receitas de produto e categoria excluem frete. O ticket médio por dia usa o valor total dividido pela quantidade de vendas daquele dia. Nos gráficos com duas séries, pizza e rosca comparam os totais dos canais no período.
 
 A visibilidade dos gráficos é administrada no banco pelo campo `visible` da tabela `dashboard_charts`. As preferências ficam em `dashboard_charts` e o histórico em `dashboard_chart_history` no PostgreSQL. O README da API inclui consultas para monitoramento.
+
+## Publicação (homologação)
+
+O plano completo está em `docs/PLANO-DE-PUBLICACAO.md`. Resumo:
+
+- **Node**: `.node-version` (24). O Vite 8 e o Wrangler pedem Node 22.19 ou mais novo.
+- **Worker** (`worker/index.ts`, config em `wrangler.jsonc`): serve `dist/`, encaminha `/api/*` para a API (`API_ORIGIN`) com o segredo `ORIGIN_SECRET`, e entrega fotos de `/uploads/products/*` direto do bucket privado R2 (`PRODUCT_IMAGES`).
+- **Desenvolvimento local não muda**: `npm run dev` continua com o proxy do Vite para a API em `localhost:8080`.
+- **Testes**: `npm test` (inclui o Worker). `npm run build` também confere os tipos do Worker.
+- **Testar o Worker localmente**: copie `.dev.vars.example` para `.dev.vars` (ignorado pelo Git), rode `npm run build` e `npx wrangler dev --local` com uma API de teste em `API_ORIGIN`.
+- **Segredos**: nunca no repositório. `ORIGIN_SECRET` entra como *secret* do Worker (painel da Cloudflare ou `npx wrangler secret put ORIGIN_SECRET`). Variáveis `VITE_*` são públicas.
+- **Deploy**: Workers Builds (GitHub) com build `npm run build` e deploy `npx wrangler deploy`. Antes do primeiro deploy, preencha `API_ORIGIN` em `wrangler.jsonc` com a origem HTTPS do Render.

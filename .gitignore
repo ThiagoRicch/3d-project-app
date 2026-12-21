@@ -5,3 +5,9 @@ dist
 .env
 .env.*
 !.env.example
+
+# Cloudflare Workers / Wrangler
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
